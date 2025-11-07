@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Inventario | Agente de IA</title>
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    />
+    <style>
+      body {
+        background: #f6f8fb;
+      }
+      .page-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+      .kpis {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+      @media (max-width: 992px) {
+        .kpis {
+          grid-template-columns: 1fr;
+        }
+      }
+      .kpi {
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 12px;
+        padding: 14px;
+      }
+      .kpi h6 {
+        margin: 0;
+        font-size: 13px;
+        color: #64748b;
+        font-weight: 600;
+      }
+      .kpi .val {
+        font-size: 22px;
+        font-weight: 700;
+        margin-top: 6px;
+      }
+      .card-like {
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 12px;
+      }
+      .table-wrap {
+        overflow: auto;
+        border-radius: 12px;
+      }
+      thead th {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: #0a525d;
+        color: #fff;
+        border-color: #0a525d;
+      }
+      tbody td {
+        vertical-align: middle;
+      }
+      .badge {
+        font-weight: 600;
+      }
+      .badge-soft {
+        background: #eef2ff;
+        color: #374151;
+        border: 1px solid #e5e7eb;
+      }
+      .risk-ok {
+        background: #e8fff3 !important;
+      }
+      .risk-high {
+        background: #fff1f1 !important;
+      }
+      .cell-num {
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+      }
+      .toolbar {
+        display: flex;
+        gap: 8px;
+      }
+      .toolbar .btn {
+        border-radius: 10px;
+      }
+      .subtitle {
+        color: #334155;
+        font-weight: 700;
+        margin: 4px 0 12px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container py-3">
+      <!-- Encabezado -->
+      <div class="page-header">
+        <div>
+          <h3 class="mb-0">Inventario de Productos</h3>
+          <div class="text-muted">
+            Punto de reorden (ROP), cobertura y riesgo por producto
+          </div>
+        </div>
+        <div class="toolbar">
+          <a href="/" class="btn btn-outline-secondary btn-sm">🏠 Panel</a>
+          <a href="/agente" class="btn btn-primary btn-sm"
+            >💬 Chat del agente</a
+          >
+        </div>
+      </div>
+
+      <!-- KPIs (sin arrow functions) -->
+      <% var total = (filas && filas.length) ? filas.length : 0; var criticos =
+      0, sumRiesgo = 0, sumCob = 0, cobCount = 0; if (filas && filas.length) {
+      for (var i = 0; i < filas.length; i++) { var __f = filas[i]; var __stock =
+      Number(__f.stock) || 0; var __rop = Number(__f.rop) || 0; if (__stock <=
+      __rop) criticos++; sumRiesgo += (Number(__f.riesgo_pct) || 0); var __dc =
+      Number(__f.dias_cobertura) || 0; if (__dc < 9000) { sumCob += __dc;
+      cobCount++; } } } var riesgoProm = total ? Math.round(sumRiesgo / total) :
+      0; var coberturaProm = cobCount ? (sumCob / cobCount).toFixed(1) : '∞'; %>
+
+      <div class="kpis">
+        <div class="kpi">
+          <h6>Total de productos</h6>
+          <div class="val"><%= total %></div>
+        </div>
+        <div class="kpi">
+          <h6>Críticos (stock ≤ ROP)</h6>
+          <div class="val">
+            <span class="badge bg-danger"><%= criticos %></span>
+          </div>
+        </div>
+        <div class="kpi">
+          <h6>Promedios: cobertura y riesgo</h6>
+          <div class="val">
+            <span class="badge badge-soft"
+              >Cobertura: <%= coberturaProm %> d</span
+            >
+            <span class="badge badge-soft ms-2"
+              >Riesgo: <%= riesgoProm %>%</span
+            >
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabla -->
+      <div class="card-like p-2">
+        <div class="subtitle">Detalle de inventario</div>
+        <div class="table-wrap">
+          <table class="table table-hover table-sm align-middle">
+            <thead>
+              <tr>
+                <th>SKU</th>
+                <th>Producto</th>
+                <th>Categoría</th>
+                <th>Marca</th>
+                <th class="text-end">Stock</th>
+                <th class="text-end">Stock mín.</th>
+                <th class="text-end">ROP</th>
+                <th class="text-end">μ (30d)</th>
+                <th class="text-end">σ (30d)</th>
+                <th class="text-end">Cobertura</th>
+                <th class="text-end">Riesgo %</th>
+                <th class="text-end">Tiempo Entrega</th>
+                <th class="text-center">Estado</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% if (filas && filas.length) { %> <% for (var i = 0; i <
+              filas.length; i++) { var f = filas[i]; var stock = Number(f.stock)
+              || 0; var stockMin = Number(f.stock_min) || 0; var rop =
+              Number(f.rop) || 0; var mu = Number(f.mu) || 0; var sigma =
+              Number(f.sigma) || 0; var cobertura = Number(f.dias_cobertura) ||
+              0; var riesgoPct = Number(f.riesgo_pct) || 0; var tEntrega =
+              Number(f.tiempo_entrega) || 0; var alto = stock <= rop; %>
+              <tr class="<%= alto ? 'risk-high' : 'risk-ok' %>">
+                <td><%= f.sku %></td>
+                <td class="text-start"><%= f.nombre %></td>
+                <td><%= f.categoria || '-' %></td>
+                <td><%= f.marca || '-' %></td>
+                <td class="cell-num"><%= stock %></td>
+                <td class="cell-num"><%= stockMin %></td>
+                <td class="cell-num"><%= rop %></td>
+                <td class="cell-num"><%= mu.toFixed(2) %></td>
+                <td class="cell-num"><%= sigma.toFixed(2) %></td>
+                <td class="cell-num">
+                  <%= (cobertura > 9000) ? '∞' : (cobertura.toFixed(1) + ' d')
+                  %>
+                </td>
+                <td class="cell-num"><%= riesgoPct %>%</td>
+                <td class="cell-num"><%= tEntrega %> d</td>
+                <td class="text-center">
+                  <% if (alto) { %>
+                  <span class="badge bg-danger">ALTO</span>
+                  <% } else { %>
+                  <span class="badge bg-success">OK</span>
+                  <% } %>
+                </td>
+              </tr>
+              <% } %> <% } else { %>
+              <tr>
+                <td colspan="13" class="text-center text-muted py-4">
+                  No hay datos de inventario disponibles.
+                </td>
+              </tr>
+              <% } %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Chat | Agente de Inventario</title>
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    />
+    <style>
+      body {
+        background: #f6f8fb;
+      }
+      .nav-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 0;
+      }
+      .brand {
+        font-weight: 800;
+        color: #0a525d;
+      }
+      .chat-wrap {
+        max-width: 900px;
+        margin: 0 auto;
+      }
+      .card-chat {
+        border-radius: 16px;
+        border: 1px solid #e5e7eb;
+      }
+      .bubble {
+        border-radius: 14px;
+        padding: 10px 12px;
+        margin: 6px 0;
+        max-width: 80%;
+      }
+      .user {
+        background: #e8fff3;
+        margin-left: auto;
+      }
+      .agent {
+        background: #ffffff;
+        border: 1px solid #eef1f5;
+      }
+      .meta {
+        font-size: 12px;
+        color: #64748b;
+        margin-bottom: 4px;
+      }
+      .typing {
+        font-size: 13px;
+        color: #64748b;
+      }
+      .footer {
+        display: flex;
+        gap: 8px;
+      }
+      .footer input {
+        padding: 12px;
+        border-radius: 12px;
+      }
+      .quick {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 6px;
+      }
+      .quick .btn {
+        border-radius: 999px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container chat-wrap py-3">
+      <!-- Barra superior -->
+      <div class="nav-top">
+        <div class="brand">🤖 Agente de Inventario</div>
+        <div class="d-flex gap-2">
+          <a href="/inventario/tabla" class="btn btn-outline-primary btn-sm"
+            >📦 Inventario</a
+          >
+          <a
+            href="/agente/recomendaciones"
+            class="btn btn-outline-secondary btn-sm"
+            >📋 Recomendaciones</a
+          >
+        </div>
+      </div>
+
+      <!-- Chat -->
+      <div class="card card-chat shadow-sm">
+        <div class="card-header bg-white">
+          <div class="text-muted">
+            Chatea en español. Pide análisis, compras, aprobaciones, etc.
+          </div>
+          <div class="quick">
+            <button
+              class="btn btn-light btn-sm quick-btn"
+              data-q="¿Qué productos tienen mayor riesgo hoy?"
+            >
+              Riesgo hoy
+            </button>
+            <button
+              class="btn btn-light btn-sm quick-btn"
+              data-q="Recomienda compras para los productos críticos."
+            >
+              Recomendar críticos
+            </button>
+            <button
+              class="btn btn-light btn-sm quick-btn"
+              data-q="Busca 'SSD' y dime cuántas unidades recomiendas."
+            >
+              Buscar SSD
+            </button>
+            <button
+              class="btn btn-light btn-sm quick-btn"
+              data-q="Muéstrame las recomendaciones pendientes."
+            >
+              Ver pendientes
+            </button>
+          </div>
+        </div>
+
+        <div
+          id="chatlog"
+          class="card-body"
+          style="height: 460px; overflow: auto"
+        >
+          <div class="bubble agent">
+            <div class="meta">Agente</div>
+            <div>
+              ¡Hola! Soy tu agente de inventario. Pregúntame en lenguaje
+              natural. Por ejemplo: “¿Qué productos tienen mayor riesgo hoy?” o
+              “Recomienda compras para los críticos”.
+            </div>
+          </div>
+        </div>
+
+        <div class="card-footer bg-white">
+          <div class="footer">
+            <input
+              id="mensaje"
+              class="form-control"
+              placeholder="Escribe aquí y presiona Enter…"
+            />
+            <button id="enviar" class="btn btn-primary">Enviar</button>
+          </div>
+          <div id="typing" class="typing mt-2" style="display: none">
+            El agente está escribiendo…
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="/js/agenteChat.js"></script>
+  </body>
+</html>

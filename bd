@@ -1,0 +1,156 @@
+CREATE DATABASE IF NOT EXISTS tienda_tecnologia CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE tienda_tecnologia;
+
+-- Proveedores
+CREATE TABLE proveedores (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  nombre VARCHAR(120) NOT NULL,
+  correo VARCHAR(120),
+  telefono VARCHAR(30),
+  tiempo_entrega_dias INT DEFAULT 7,
+  activo TINYINT(1) DEFAULT 1
+);
+
+-- Productos
+CREATE TABLE productos (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  sku VARCHAR(64) UNIQUE NOT NULL,
+  nombre VARCHAR(160) NOT NULL,
+  categoria VARCHAR(80),
+  marca VARCHAR(80),
+  costo DECIMAL(12,2) NOT NULL,
+  precio DECIMAL(12,2) NOT NULL,
+  stock_min INT DEFAULT 0,
+  stock_max INT DEFAULT 0,
+  proveedor_id INT,
+  activo TINYINT(1) DEFAULT 1,
+  FOREIGN KEY (proveedor_id) REFERENCES proveedores(id)
+);
+
+-- Movimientos de inventario (verdad del stock)
+CREATE TABLE movimientos_inventario (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  producto_id INT NOT NULL,
+  tipo ENUM('COMPRA','VENTA','AJUSTE_POS','AJUSTE_NEG','DEVOLUCION_COMPRA','DEVOLUCION_VENTA') NOT NULL,
+  cantidad INT NOT NULL,
+  costo_unitario DECIMAL(12,2) NULL,
+  precio_unitario DECIMAL(12,2) NULL,
+  referencia VARCHAR(64),
+  fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (producto_id) REFERENCES productos(id),
+  INDEX (producto_id, fecha)
+);
+
+-- Compras (encabezado + detalle)
+CREATE TABLE compras (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  proveedor_id INT NOT NULL,
+  fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  estado ENUM('BORRADOR','APROBADA','RECIBIDA','CANCELADA') DEFAULT 'BORRADOR',
+  total DECIMAL(12,2) DEFAULT 0,
+  FOREIGN KEY (proveedor_id) REFERENCES proveedores(id)
+);
+
+CREATE TABLE compras_detalle (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  compra_id INT NOT NULL,
+  producto_id INT NOT NULL,
+  cantidad INT NOT NULL,
+  costo_unitario DECIMAL(12,2) NOT NULL,
+  FOREIGN KEY (compra_id) REFERENCES compras(id),
+  FOREIGN KEY (producto_id) REFERENCES productos(id)
+);
+
+-- Ventas (encabezado + detalle)
+CREATE TABLE ventas (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  cliente VARCHAR(160),
+  fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  estado ENUM('PENDIENTE','FACTURADA','ANULADA') DEFAULT 'PENDIENTE',
+  total DECIMAL(12,2) DEFAULT 0
+);
+
+CREATE TABLE ventas_detalle (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  venta_id INT NOT NULL,
+  producto_id INT NOT NULL,
+  cantidad INT NOT NULL,
+  precio_unitario DECIMAL(12,2) NOT NULL,
+  FOREIGN KEY (venta_id) REFERENCES ventas(id),
+  FOREIGN KEY (producto_id) REFERENCES productos(id)
+);
+
+-- Parámetros por producto
+CREATE TABLE parametros_inventario (
+  producto_id INT PRIMARY KEY,
+  tiempo_entrega_dias INT NOT NULL,
+  z_nivel_servicio DECIMAL(4,2) DEFAULT 1.65,
+  dias_horizonte INT DEFAULT 30,
+  FOREIGN KEY (producto_id) REFERENCES productos(id)
+);
+
+-- Métricas diarias
+CREATE TABLE metricas_inventario_diarias (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  fecha DATE NOT NULL,
+  producto_id INT NOT NULL,
+  stock INT NOT NULL,
+  demanda_dia INT NOT NULL,
+  prom_30d DECIMAL(12,4) NOT NULL,
+  desv_30d DECIMAL(12,4) NOT NULL,
+  abc CHAR(1) NOT NULL,
+  UNIQUE KEY (fecha, producto_id),
+  FOREIGN KEY (producto_id) REFERENCES productos(id)
+);
+
+-- Recomendaciones del agente
+CREATE TABLE recomendaciones_compra (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  producto_id INT NOT NULL,
+  cantidad_sugerida INT NOT NULL,
+  motivo TEXT NOT NULL,
+  estado ENUM('PENDIENTE','APROBADA','RECHAZADA','ORDENADA') DEFAULT 'PENDIENTE',
+  FOREIGN KEY (producto_id) REFERENCES productos(id)
+);
+
+-- Vistas auxiliares
+CREATE OR REPLACE VIEW v_stock_actual AS
+SELECT p.id AS producto_id, p.sku, p.nombre,
+       COALESCE(SUM(CASE
+         WHEN m.tipo IN ('COMPRA','AJUSTE_POS','DEVOLUCION_VENTA') THEN m.cantidad
+         WHEN m.tipo IN ('VENTA','AJUSTE_NEG','DEVOLUCION_COMPRA') THEN -m.cantidad
+         ELSE 0 END),0) AS stock
+FROM productos p
+LEFT JOIN movimientos_inventario m ON m.producto_id = p.id
+GROUP BY p.id;
+
+CREATE OR REPLACE VIEW v_demanda_diaria AS
+SELECT d.producto_id, DATE(v.fecha) AS dia, SUM(d.cantidad) AS unidades
+FROM ventas v
+JOIN ventas_detalle d ON d.venta_id = v.id
+WHERE v.estado <> 'ANULADA'
+  AND v.fecha >= DATE_SUB(CURDATE(), INTERVAL 90 DAY)
+GROUP BY d.producto_id, DATE(v.fecha);
+
+INSERT INTO proveedores (nombre, correo, telefono, tiempo_entrega_dias) VALUES
+('Proveedor Tech', 'ventas@proveedortech.com', '5555-0000', 5);
+
+INSERT INTO productos (sku, nombre, categoria, marca, costo, precio, stock_min, stock_max, proveedor_id)
+VALUES
+('MON-24FHD', 'Monitor 24" Full HD', 'Monitores', 'ASUS', 800.00, 1150.00, 5, 30, 1),
+('SSD-512NVME', 'SSD NVMe 512GB', 'Almacenamiento', 'Kingston', 450.00, 720.00, 10, 80, 1);
+
+-- Entradas iniciales
+INSERT INTO movimientos_inventario (producto_id, tipo, cantidad, costo_unitario, referencia)
+VALUES
+(1,'COMPRA',10,800.00,'FAC-0001'),
+(2,'COMPRA',20,450.00,'FAC-0002');
+
+-- Una venta para generar “demanda”
+INSERT INTO ventas (cliente, estado, total) VALUES ('Cliente Demo','FACTURADA', 0);
+INSERT INTO ventas_detalle (venta_id, producto_id, cantidad, precio_unitario)
+VALUES (LAST_INSERT_ID(), 1, 3, 1150.00);
+
+INSERT INTO movimientos_inventario (producto_id, tipo, cantidad, precio_unitario, referencia)
+VALUES (1,'VENTA',3,1150.00,'VEN-0001');
